@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Escape from Ireland: The Missing Passport</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap');
+
+  :root {
+    --crt-bg: #070a0f;
+    --panel-bg: #141c2b;
+    --gold: #ffd166;
+    --green: #4ade80;
+    --cyan: #38bdf8;
+    --text: #f1f5f9;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 12px;
+    background: radial-gradient(circle at top, #172033 0%, #06090e 100%);
+    color: var(--text);
+    font-family: 'VT323', monospace;
+    display: flex; justify-content: center; align-items: center; min-height: 100vh;
+  }
+
+  #game-shell {
+    width: 100%; max-width: 960px;
+    background: #0d121c;
+    border: 4px solid #3c4d6b;
+    box-shadow:
+      inset 2px 2px 0 #6e85ad,
+      inset -2px -2px 0 #090d14,
+      0 20px 60px rgba(0, 0, 0, 0.85);
+    border-radius: 6px; overflow: hidden;
+  }
+
+  header {
+    background: linear-gradient(180deg, #27344d 0%, #161f30 100%);
+    padding: 8px 12px; border-bottom: 3px solid #090d14;
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+  }
+  .game-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9.5px; color: var(--gold); text-shadow: 2px 2px 0 #000;
+  }
+  .badge {
+    font-size: 16px; color: var(--cyan); background: #0b1019;
+    padding: 2px 7px; border: 2px inset #3c4d6b;
+  }
+  .track-label {
+    font-size: 14px; color: #fde047; background: #0b1019;
+    padding: 2px 6px; border: 1px solid #3c4d6b; white-space: nowrap;
+  }
+  .btn-top {
+    font-family: 'Press Start 2P', monospace; font-size: 8px;
+    color: #fff; border: 2px solid #94a3b8;
+    border-right-color: #090d14; border-bottom-color: #090d14;
+    padding: 5px 7px; cursor: pointer;
+  }
+  .btn-reset { background: #7f1d1d; border-color: #fca5a5; }
+  .btn-reset:hover { background: #b91c1c; }
+  .btn-hint { background: #a16207; border-color: #fde047; }
+  .btn-hint:hover { background: #ca8a04; }
+  .btn-info { background: #0e7490; border-color: #67e8f9; }
+  .btn-info:hover { background: #0891b2; }
+  .btn-goto { background: #4c1d95; border-color: #c4b5fd; }
+  .btn-goto:hover { background: #6d28d9; }
+  .btn-teacher { background: #334155; border-color: #cbd5e1; }
+  .btn-teacher:hover { background: #475569; }
+  .btn-teacher.active { background: #15803d; border-color: #86efac; }
+
+  #scene-view {
+    position: relative; width: 100%; height: 420px;
+    background: #0a0f18; overflow: hidden;
+    border-bottom: 4px solid #090d14;
+  }
+  #game-canvas {
+    width: 100%; height: 100%;
+    image-rendering: pixelated;
+    display: block;
+  }
+  #hotspots-layer { position: absolute; inset: 0; z-index: 4; }
+  #fade-overlay {
+    position: absolute; inset: 0; z-index: 15;
+    background: #000; opacity: 0; pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  #fade-overlay.active { opacity: 1; }
+
+  #achievement-toast {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.95); border: 2px solid var(--gold);
+    color: var(--gold); padding: 6px 14px; font-family: 'Press Start 2P', monospace;
+    font-size: 9px; z-index: 25; display: none; text-align: center;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.8);
+  }
+
+  .hotspot {
+    position: absolute; transform: translate(-50%, -50%);
+    background: rgba(10, 15, 25, 0.86); color: #fff3c4;
+    border: 1.5px solid rgba(255, 209, 102, 0.85); padding: 2px 7px;
+    font-size: 16px; cursor: pointer; border-radius: 3px;
+    text-shadow: 1px 1px 0 #000; box-shadow: 0 2px 0 rgba(0,0,0,0.75);
+    transition: all 0.1s ease; white-space: nowrap;
+    font-family: 'VT323', monospace;
+  }
+  .hotspot::before { content: "◆ "; color: var(--gold); font-size: 12px; }
+  .hotspot:hover {
+    background: var(--gold); color: #0b1019; text-shadow: none;
+    transform: translate(-50%, -55%) scale(1.06); z-index: 10;
+  }
+  .hotspot.npc { border-color: rgba(74, 222, 128, 0.9); color: #dcfce7; }
+  .hotspot.npc::before { content: "● "; color: var(--green); }
+  .hotspot.npc:hover { background: var(--green); color: #052e16; }
+
+  /* INTRO CON IMAGEN DE FONDO gamestart.jpg */
+  #intro-screen {
+    position: absolute; inset: 0; z-index: 30;
+    background: linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.72)), url('images/gamestart.jpg') center/cover no-repeat;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    padding: 32px; text-align: center;
+  }
+  #intro-screen h2 {
+    font-family: 'Press Start 2P', monospace; font-size: 15px;
+    color: var(--gold); margin: 0 0 18px 0; line-height: 1.6;
+    text-shadow: 2px 2px 0 #7f1d1d, 0 0 12px #000;
+  }
+  #intro-screen p {
+    font-size: 22px; line-height: 1.35; color: #e2e8f0;
+    max-width: 680px; margin: 0 0 14px 0;
+    text-shadow: 2px 2px 4px #000;
+  }
+  #intro-screen .intro-sub {
+    color: var(--green); font-size: 20px; margin-bottom: 22px;
+  }
+
+  #guide-modal, #goto-modal, #teacher-modal {
+    position: absolute; inset: 0; z-index: 20;
+    background: rgba(6, 9, 14, 0.85);
+    display: none; justify-content: center; align-items: center; padding: 20px;
+  }
+  .guide-card {
+    background: #101726; border: 4px solid var(--cyan);
+    box-shadow: 0 0 0 4px #090d14, 0 18px 40px rgba(0,0,0,0.9);
+    max-width: 600px; width: 100%; padding: 18px 22px; text-align: left;
+  }
+  .guide-card h3 {
+    font-family: 'Press Start 2P', monospace; font-size: 11px;
+    color: var(--gold); margin: 0 0 10px 0; line-height: 1.5;
+  }
+  .guide-card p { font-size: 19px; line-height: 1.3; margin: 0 0 10px 0; color: #e2e8f0; }
+  .guide-fact {
+    background: #090e17; border-left: 4px solid var(--green);
+    padding: 8px 12px; font-size: 18px; color: #bbf7d0; margin-bottom: 10px;
+  }
+  .slang-box {
+    background: #0b1220; border: 2px solid #3c4d6b;
+    padding: 8px 12px; font-size: 16px; color: #fde68a; margin-bottom: 12px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px;
+  }
+  .map-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;
+  }
+  .dlg-btn:disabled {
+    opacity: 0.45; cursor: not-allowed; color: #94a3b8; border-color: #334155;
+  }
+
+  .teacher-input {
+    width: 100%; padding: 10px 12px; margin: 10px 0 12px 0;
+    background: #090e17; border: 2px solid #64748b; color: var(--gold);
+    font-family: 'Press Start 2P', monospace; font-size: 14px;
+    text-align: center; letter-spacing: 6px;
+  }
+  .teacher-input:focus { outline: none; border-color: var(--green); }
+
+  #message-box {
+    background: linear-gradient(180deg, #0b1019 0%, #070a10 100%);
+    min-height: 150px; padding: 10px 18px;
+    border-bottom: 4px solid #090d14;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  #action-bar {
+    font-family: 'Press Start 2P', monospace; font-size: 9px;
+    color: var(--cyan); margin-bottom: 6px; min-height: 14px;
+    text-shadow: 1px 1px 0 #000;
+  }
+  #log-text { font-size: 21px; line-height: 1.25; margin: 0 0 6px 0; color: #f8fafc; }
+  #dialogue-options { display: flex; flex-direction: column; gap: 4px; }
+  .dlg-btn {
+    font-family: 'VT323', monospace; font-size: 19px;
+    background: #172133; color: var(--gold); border: 2px solid #3c4f70;
+    border-left: 5px solid var(--gold); padding: 4px 12px;
+    text-align: left; cursor: pointer; transition: all 0.1s;
+  }
+  .dlg-btn:hover:not(:disabled) { background: var(--gold); color: #090d14; padding-left: 16px; }
+
+  #controls {
+    display: grid; grid-template-columns: 280px 1fr;
+    background: var(--panel-bg); border-top: 2px solid #3f5275; min-height: 170px;
+  }
+  #verbs {
+    padding: 12px; border-right: 4px solid #090d14; background: #141c2b;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 7px; align-content: start;
+  }
+  .verb-btn {
+    font-family: 'Press Start 2P', monospace; font-size: 9.5px;
+    background: linear-gradient(180deg, #2d3c59 0%, #1d273b 100%); color: #e2e8f0;
+    border: 2px solid #52688f; border-right-color: #0e1420; border-bottom-color: #0e1420;
+    padding: 11px 6px; cursor: pointer; text-shadow: 1px 1px 0 #000;
+  }
+  .verb-btn:hover { color: var(--gold); border-color: var(--gold); }
+  .verb-btn.active {
+    background: linear-gradient(180deg, #ffe08a 0%, #e0a82e 100%);
+    color: #111; text-shadow: none; border-color: #fff3c4;
+    border-right-color: #785000; border-bottom-color: #785000;
+  }
+  .verb-btn.give-btn { color: #bbf7d0; }
+
+  #inventory-wrap { padding: 10px 14px; display: flex; flex-direction: column; }
+  .inv-header { font-family: 'Press Start 2P', monospace; font-size: 9px; color: #94a3b8; margin-bottom: 8px; }
+  #inventory { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 7px; }
+  .inv-item {
+    background: linear-gradient(180deg, #101724 0%, #0a0f18 100%);
+    border: 2px inset #384a69; color: #e2e8f0; padding: 6px 5px;
+    cursor: pointer; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .inv-item .icon { font-size: 22px; }
+  .inv-item .name { font-size: 16px; }
+  .inv-item.selected {
+    background: linear-gradient(180deg, #15803d 0%, #14532d 100%);
+    border: 2px solid var(--green); color: #fff;
+  }
+
+  .victory-card {
+    position: absolute; top: 50%; left: 26%; transform: translate(-50%, -50%);
+    background: rgba(9, 13, 22, 0.90); border: 4px solid var(--green);
+    padding: 16px 20px; text-align: center; width: 420px; max-width: 48%; z-index: 5;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.75);
+  }
+  .victory-card h2 { font-family: 'Press Start 2P', monospace; font-size: 12px; color: var(--gold); margin: 0 0 10px 0; line-height: 1.45; }
+  .victory-card p { font-size: 18px; margin: 4px 0; line-height: 1.25; }
+</style>
+</head>
+<body>
+<div id="game-shell">
+  <header>
+    <span class="game-title" id="scene-title">ESCAPE FROM IRELAND</span>
+    <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+      <span class="badge" id="score-badge">PTS: 0</span>
+      <span class="track-label" id="track-label">♪ Atlantic Air</span>
+      <button class="btn-top btn-goto" onclick="openGoTo()">🗺️ GO TO</button>
+      <button class="btn-top btn-info" onclick="openGuide()">📖 INFO</button>
+      <button class="btn-top btn-hint" onclick="showHint()">💡 HINT</button>
+      <button class="btn-top btn-teacher" id="teacher-btn" onclick="openTeacherModal()">🎓 TEACHER</button>
+      <button class="btn-top" id="sound-btn" style="background:#15803d; border-color:#86efac;" onclick="toggleSound()">🔊 ON</button>
+      <button class="btn-top btn-reset" onclick="resetGame()">RESET</button>
+    </div>
+  </header>
+
+  <div id="scene-view">
+    <canvas id="game-canvas" width="960" height="420"></canvas>
+    <div id="hotspots-layer"></div>
+    <div id="fade-overlay"></div>
+    <div id="achievement-toast"></div>
+
+    <!-- PANTALLA DE INTRO -->
+    <div id="intro-screen">
+      <h2>ESCAPE FROM IRELAND:<br>THE MISSING PASSPORT</h2>
+      <p>Your school trip to Ireland was amazing... until the final morning. Your friend <b>Liam</b> left early and accidentally took your <b>Spanish passport</b> with him.</p>
+      <p>Now you are stuck at the windy <b>Cliffs of Moher</b> with 1% battery, a brand-new umbrella, and one mysterious left shoe. Your flight back to Spain leaves tonight from <b>Dublin Airport</b>.</p>
+      <p class="intro-sub">🎯 GOAL: Explore the West, find your passport, unlock Dublin, and catch your flight!</p>
+      <button class="dlg-btn" style="text-align:center; width:280px; font-size:22px;" onclick="startGame()">▶ START ADVENTURE</button>
+    </div>
+
+    <!-- VENTANA INFORMATIVA CULTURAL + GLOSARIO -->
+    <div id="guide-modal">
+      <div class="guide-card">
+        <h3 id="guide-title">GUIDEBOOK</h3>
+        <p id="guide-text"></p>
+        <div class="guide-fact" id="guide-fact"></div>
+        <div class="slang-box">
+          <span><b>Grand</b> = Fine / okay</span>
+          <span><b>Sound</b> = Nice / cool</span>
+          <span><b>Craic</b> = News / fun</span>
+          <span><b>Fair play!</b> = Well done!</span>
+          <span><b>Deadly</b> = Awesome</span>
+          <span><b>Yoke</b> = Thing / object</span>
+        </div>
+        <button class="dlg-btn" style="text-align:center; width:100%;" onclick="closeGuide()">OK, GOT IT! →</button>
+      </div>
+    </div>
+
+    <!-- VENTANA DE VIAJE RÁPIDO (GO TO) PROGRESIVA -->
+    <div id="goto-modal">
+      <div class="guide-card" style="border-color:#c4b5fd;">
+        <h3>🗺️ GO TO — TRAVEL MAP</h3>
+        <p id="map-status" style="font-size:19px;">Travel across Ireland as you unlock new places!</p>
+        <div class="map-grid" id="map-grid"></div>
+        <button class="dlg-btn" style="text-align:center; width:100%; border-left-color:#94a3b8; color:#e2e8f0;" onclick="closeGoTo()">CLOSE MAP</button>
+      </div>
+    </div>
+
+    <!-- VENTANA TEACHER MODE -->
+    <div id="teacher-modal">
+      <div class="guide-card" style="border-color:#4ade80; max-width:440px;">
+        <h3>🎓 TEACHER MODE</h3>
+        <p id="teacher-status">Enter the access code to unlock all scenes, items, achievements, and the Victory screen.</p>
+        <input type="password" id="teacher-code-input" class="teacher-input" maxlength="10" placeholder="••••" onkeydown="if(event.key==='Enter') submitTeacherCode()" />
+        <p id="teacher-error" style="color:#f87171; font-size:17px; min-height:20px; margin:0 0 8px 0;"></p>
+        <div style="display:flex; gap:8px;">
+          <button class="dlg-btn" style="text-align:center; flex:1; border-left-color:#4ade80;" onclick="submitTeacherCode()">UNLOCK ALL</button>
+          <button class="dlg-btn" style="text-align:center; flex:1; border-left-color:#94a3b8; color:#e2e8f0;" onclick="closeTeacherModal()">CANCEL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="message-box">
+    <div>
+      <div id="action-bar"></div>
+      <p id="log-text">Welcome to Ireland! Click START ADVENTURE to begin your journey.</p>
+    </div>
+    <div id="dialogue-options"></div>
+  </div>
+
+  <div id="controls">
+    <div id="verbs">
+      <button class="verb-btn active" data-verb="LOOK" onclick="setVerb('LOOK')">LOOK</button>
+      <button class="verb-btn" data-verb="TAKE" onclick="setVerb('TAKE')">TAKE</button>
+      <button class="verb-btn" data-verb="USE" onclick="setVerb('USE')">USE</button>
+      <button class="verb-btn give-btn" data-verb="GIVE" onclick="setVerb('GIVE')">GIVE</button>
+      <button class="verb-btn" data-verb="TALK" onclick="setVerb('TALK')">TALK</button>
+      <button class="verb-btn" data-verb="COMBINE" onclick="setVerb('COMBINE')">COMBINE</button>
+    </div>
+    <div id="inventory-wrap">
+      <div class="inv-header">INVENTORY (Hover or click items)</div>
+      <div id="inventory"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* === MOTOR DE AUDIO RETRO: 7 MELODÍAS DISTINTAS CON TEMPO PROPIO === */
+let audioCtx = null, musicTimer = null, soundEnabled = true, noteIdx = 0, userMuted = false;
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTone(freq, duration, type = 'triangle', volume = 0.035, delay = 0) {
+  if (!soundEnabled || !audioCtx || freq === 0) return;
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+  gain.gain.setValueAtTime(0.0001, audioCtx.currentTime + delay);
+  gain.gain.linearRampToValueAtTime(volume, audioCtx.currentTime + delay + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + delay + duration);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(audioCtx.currentTime + delay);
+  osc.stop(audioCtx.currentTime + delay + duration + 0.02);
+}
+
+const SFX = {
+  click:   () => playTone(520, 0.05, 'triangle', 0.03),
+  pickup:  () => { playTone(440, 0.09, 'triangle', 0.04, 0); playTone(660, 0.14, 'triangle', 0.04, 0.08); },
+  combine: () => { playTone(523, 0.09, 'triangle', 0.05, 0); playTone(659, 0.09, 'triangle', 0.05, 0.09); playTone(784, 0.18, 'triangle', 0.05, 0.18); },
+  error:   () => { playTone(210, 0.12, 'sine', 0.05, 0); playTone(165, 0.18, 'sine', 0.05, 0.11); },
+  talk:    () => { for (let i = 0; i < 2; i++) playTone(320 + Math.random()*140, 0.04, 'triangle', 0.02, i*0.07); },
+  scene:   () => { playTone(330, 0.1, 'sine', 0.05, 0); playTone(440, 0.1, 'sine', 0.05, 0.09); playTone(554, 0.18, 'sine', 0.05, 0.18); },
+  ach:     () => { [587, 740, 880, 1175].forEach((n, i) => playTone(n, 0.12, 'triangle', 0.045, i * 0.07)); },
+  victory: () => { [523, 659, 784, 1046, 784, 1046].forEach((n, i) => playTone(n, i === 5 ? 0.5 : 0.14, 'triangle', 0.05, i * 0.15)); }
+};
+
+const TRACKS = {
+  intro: {
+    name: "Emerald Jig", tempo: 145, wave: 'triangle',
+    notes: [
+      587,659,740,880,740,659,587,440, 493,587,659,740,659,587,493,440,
+      587,659,740,880,987,880,740,659, 587,493,440,587,587,0,
+      880,987,1175,987,880,740,659,740, 880,740,659,587,493,440,392,440,
+      587,659,740,880,740,659,587,493, 440,587,740,587,587,0
+    ]
+  },
+  cliffs_of_moher: {
+    name: "Atlantic Air", tempo: 340, wave: 'sine',
+    notes: [293,0,349,0,440,0,0,392,349,0,329,0,293,0,0,0, 261,0,329,0,392,0,0,349,329,0,293,0,261,0,0,0]
+  },
+  shop_street_galway: {
+    name: "Galway Jig", tempo: 185, wave: 'triangle',
+    notes: [392,440,493,587,493,440,392,329, 392,493,587,659,587,0, 440,493,523,659,523,493,440,392, 329,392,440,392,0,0]
+  },
+  gaa_pitch: {
+    name: "Hurling March", tempo: 210, wave: 'triangle',
+    notes: [293,293,440,0,392,349,329,0, 293,329,349,392,440,0,0,0, 587,523,493,440,392,0,440,0, 392,349,329,293,0,0]
+  },
+  heuston_station: {
+    name: "Dublin Express", tempo: 200, wave: 'sine',
+    notes: [220,0,261,0,329,0,261,0, 220,0,293,0,349,0,293,0, 246,0,293,0,392,0,293,0, 220,329,220,0,0,0]
+  },
+  oconnell_street: {
+    name: "Rainy Spire", tempo: 280, wave: 'sine',
+    notes: [329,0,0,392,0,440,0,493, 0,440,0,392,0,329,0,0, 293,0,329,0,392,0,349,0, 329,0,293,0,246,0,0,0]
+  },
+  dublin_airport: {
+    name: "Final Call", tempo: 165, wave: 'triangle',
+    notes: [440,0,440,0,523,0,493,0, 440,0,392,0,440,0,0,0, 493,0,493,0,587,0,523,0, 493,0,440,0,392,0,0,0]
+  },
+  victory_gate: {
+    name: "Escaped! Jig", tempo: 175, wave: 'triangle',
+    notes: [523,587,659,784,659,784,1046,0, 880,784,659,587,523,0, 523,659,784,1046,880,1046,1175,0, 1046,0,784,0,523,0,0,0]
+  }
+};
+
+function getCurrentTrack() {
+  if (!state.introSeen) return TRACKS.intro;
+  return TRACKS[state.currentScene] || TRACKS.cliffs_of_moher;
+}
+
+function updateTrackLabel() {
+  const tr = getCurrentTrack();
+  document.getElementById('track-label').textContent = `♪ ${tr.name}`;
+}
+
+function scheduleMusic() {
+  clearTimeout(musicTimer);
+  if (!soundEnabled) return;
+  const tr = getCurrentTrack();
+  const note = tr.notes[noteIdx % tr.notes.length];
+  if (note > 0) {
+    playTone(note, (tr.tempo / 1000) * 1.15, tr.wave, 0.03);
+    if (noteIdx % 4 === 0) playTone(note / 2, (tr.tempo / 1000) * 1.8, 'triangle', 0.018);
+  }
+  noteIdx++;
+  musicTimer = setTimeout(scheduleMusic, tr.tempo);
+}
+
+function toggleSound() {
+  initAudio();
+  soundEnabled = !soundEnabled;
+  userMuted = !soundEnabled;
+  const btn = document.getElementById('sound-btn');
+  if (soundEnabled) {
+    btn.textContent = '🔊 ON'; btn.style.background = '#15803d'; btn.style.borderColor = '#86efac'; SFX.click();
+    scheduleMusic();
+  } else {
+    btn.textContent = '🔇 OFF'; btn.style.background = '#1e3a8a'; btn.style.borderColor = '#93c5fd';
+    clearTimeout(musicTimer);
+  }
+}
+
+// Start music automatically on load (and resume on first click if browser blocks autoplay)
+function tryStartMusic() {
+  if (!soundEnabled || userMuted) return;
+  initAudio();
+  if (!musicTimer) scheduleMusic();
+}
+window.addEventListener('pointerdown', tryStartMusic, { once: true });
+window.addEventListener('keydown', tryStartMusic, { once: true });
+
+/* === RUTAS DE IMÁGENES ACTUALIZADAS A LA CARPETA images/ === */
+const SCENE_IMAGES = {
+  cliffs_of_moher:    'images/cliffs.jpg',
+  shop_street_galway: 'images/galway.jpg',
+  gaa_pitch:          'images/gaa.jpg',
+  heuston_station:    'images/heuston.jpg',
+  oconnell_street:    'images/oconnell.jpg',
+  dublin_airport:     'images/airport.jpg',
+  victory_gate:       'images/victory.jpg'
+};
+
+const ITEMS = {
+  umbrella:        { icon: "☂️", name: "Closed Umbrella", desc: "A nice new umbrella. Maybe try opening it with USE?" },
+  broken_umbrella: { icon: "☂️", name: "Broken Umbrella", desc: "Turned inside out by the Atlantic wind! Now it looks like a hook." },
+  left_shoe:       { icon: "👟", name: "Left Shoe", desc: "A wet left shoe. You have no idea where the right one is." },
+  dead_phone:      { icon: "📱", name: "Dead Phone (1%)", desc: "Battery almost dead. Needs charging!" },
+  charged_phone:   { icon: "📲", name: "Charged Phone", desc: "Full battery! Use LOOK or USE to read Liam's latest SMS." },
+  rope:            { icon: "🪢", name: "Thick Rope", desc: "Strong climbing rope from Mick's hut." },
+  umbrella_hook:   { icon: "🪝", name: "Umbrella-Hook", desc: "DIY grappling hook. Good for reaching ledges." },
+  power_bank:      { icon: "🔋", name: "Power Bank", desc: "Fully charged! Combine with your phone." },
+  euro_coin_2:     { icon: "🪙", name: "2€ Coin", desc: "Irish euro coin with a Celtic harp." },
+  duct_tape:       { icon: "🩹", name: "Duct Tape", desc: "Fixes almost anything in Ireland." },
+  scone:           { icon: "🧁", name: "Warm Scone", desc: "Delicious traditional Irish scone." },
+  half_scone:      { icon: "🧁", name: "Half Scone", desc: "Crumbly leftover. Combine it with a balloon!" },
+  crumb_bomb:      { icon: "💥", name: "Crumb Bomb", desc: "A balloon stuffed with scone crumbs. Pure seagull chaos!" },
+  shiny_pick:      { icon: "🎸", name: "Shiny Pick", desc: "A metallic guitar pick made from a coin." },
+  bus_pass:        { icon: "🎫", name: "Local Bus Pass", desc: "Valid for Galway's GAA stadium." },
+  deflated_balloon:{ icon: "🎈", name: "Balloon", desc: "Bright red balloon. Combine it with scone crumbs!" },
+  broken_hurley:   { icon: "🏒", name: "Broken Hurley", desc: "Wooden ash stick used in Hurling." },
+  mega_grabber:    { icon: "🦾", name: "Mega Grabber", desc: "Long reach! Ideal for high fences." },
+  green_scarf:     { icon: "🧣", name: "Green Scarf", desc: "Cormac's lucky Galway scarf." },
+  passport:        { icon: "🛂", name: "Passport", desc: "Your Spanish passport! Dublin is now unlocked on your map!" },
+  shamrock_magnet: { icon: "🧲", name: "Shamrock Magnet", desc: "Cheap souvenir made in China, surprisingly strong magnet." },
+  magnetic_fisher: { icon: "🎣", name: "Magnetic Fisher", desc: "Great for fishing metal tickets!" },
+  single_ticket:   { icon: "🎟️", name: "Single Ticket", desc: "Jammed train ticket to Dublin." },
+  leap_card:       { icon: "💳", name: "Leap Card", desc: "Dublin transport card. Needs 1€ top-up." },
+  hot_tea:         { icon: "☕", name: "Hot Barry's Tea", desc: "Boiling hot Irish tea!" },
+  wet_map:         { icon: "🗺️", name: "Wet Map", desc: "Paper tourist map soaked in rain." },
+  steamy_cloth:    { icon: "♨️", name: "Steamy Cloth", desc: "Hot and damp. Great for cleaning glass and sticky slots!" },
+  euro_coin_1:     { icon: "🪙", name: "1€ Coin", desc: "Shiny coin found under the stone bench." },
+  lucky_potato:    { icon: "🥔", name: "Lucky Potato", desc: "A suspiciously polite potato given by Paddy." }
+};
+
+const COMBINATIONS = [
+  { a: 'broken_umbrella', b: 'rope', out: 'umbrella_hook', pts: 50, msg: "You tied the rope to the broken umbrella! Crafted: <b>UMBRELLA-HOOK</b>." },
+  { a: 'dead_phone', b: 'power_bank', out: 'charged_phone', pts: 50, msg: "Phone charged! Use <b>LOOK</b> or <b>USE</b> on it to read Liam's SMS." },
+  { a: 'duct_tape', b: 'euro_coin_2', out: 'shiny_pick', pts: 50, msg: "You taped the 2€ coin into a pick! Crafted: <b>SHINY PICK</b>." },
+  { a: 'broken_hurley', b: 'umbrella_hook', out: 'mega_grabber', pts: 50, msg: "Long-range tool ready! Crafted: <b>MEGA GRABBER</b>." },
+  { a: 'half_scone', b: 'deflated_balloon', out: 'crumb_bomb', pts: 40, msg: "You stuffed scone crumbs into the balloon! Crafted: <b>CRUMB BOMB</b>." },
+  { a: 'scone', b: 'deflated_balloon', out: 'crumb_bomb', pts: 40, msg: "You stuffed the whole warm scone into the balloon! Crafted: <b>CRUMB BOMB</b>." },
+  { a: 'shamrock_magnet', b: 'duct_tape', out: 'magnetic_fisher', pts: 50, msg: "DIY <b>MAGNETIC FISHER</b> ready!" },
+  { a: 'shamrock_magnet', b: 'umbrella_hook', out: 'magnetic_fisher', pts: 50, msg: "DIY <b>MAGNETIC FISHER</b> ready!" },
+  { a: 'shamrock_magnet', b: 'mega_grabber', out: 'magnetic_fisher', pts: 50, msg: "DIY <b>MAGNETIC FISHER</b> ready!" },
+  { a: 'hot_tea', b: 'wet_map', out: 'steamy_cloth', pts: 50, msg: "You poured hot tea on the map! Crafted: <b>STEAMY CLOTH</b>." }
+];
+
+/* === BANCO DE 25 PREGUNTAS ALEATORIAS PARA EL TEST FINAL === */
+const FINAL_QUIZ_BANK = [
+  { q: "What does the Irish slang 'Grand' usually mean?", a: "Fine / okay", w: ["Huge / giant", "Very angry"] },
+  { q: "What does 'Sound' mean when describing a person in Ireland?", a: "Nice / cool / reliable", w: ["Very noisy", "Always sleepy"] },
+  { q: "What does 'What's the craic?' mean?", a: "How are you / what's the news?", w: ["Where is the shop?", "Give me money!"] },
+  { q: "What does 'Fair play!' mean?", a: "Well done / good job!", w: ["That's cheating!", "Please wait"] },
+  { q: "What does 'Deadly' mean in Irish slang?", a: "Awesome / super cool", w: ["Very boring", "Expensive"] },
+  { q: "What does 'Yoke' mean in Ireland?", a: "Thing / object", w: ["Raincoat", "Bus driver"] },
+  { q: "What does 'Céad míle fáilte' mean?", a: "A hundred thousand welcomes", w: ["One cup of tea", "Where is the exit?"] },
+  { q: "Where are the Cliffs of Moher located?", a: "County Clare (west coast)", w: ["Dublin city centre", "Northern Ireland"] },
+  { q: "Approximately how high are the Cliffs of Moher?", a: "Up to 214 meters", w: ["50 meters", "900 meters"] },
+  { q: "What is the name of the famous street in Galway full of buskers?", a: "Shop Street", w: ["Oxford Street", "Abbey Road"] },
+  { q: "What is a 'busker'?", a: "A street musician", w: ["A bus driver", "A hotel chef"] },
+  { q: "What is the traditional Irish tea brand mentioned in the game?", a: "Barry's Tea", w: ["Dublin Cola", "Shamrock Juice"] },
+  { q: "What is the name of the wooden stick used in Hurling?", a: "Hurley", w: ["Racket", "Paddle"] },
+  { q: "What is the name of the small ball used in Hurling?", a: "Sliotar", w: ["Puck", "Shamrock"] },
+  { q: "How old is the sport of Hurling in Ireland?", a: "Over 3,000 years", w: ["About 50 years", "Since 1995"] },
+  { q: "What year did Heuston Station open?", a: "1846", w: ["1984", "1701"] },
+  { q: "Which city is Heuston Station in?", a: "Dublin", w: ["Galway", "Cork"] },
+  { q: "What is the tall steel monument on O'Connell Street called?", a: "The Spire of Dublin", w: ["The Eiffel Tower", "The Green Needle"] },
+  { q: "How tall is the Spire of Dublin?", a: "120 meters", w: ["40 meters", "300 meters"] },
+  { q: "What is the name of the transport card used on Dublin buses?", a: "Leap Card", w: ["Jump Pass", "Euro Ticket"] },
+  { q: "Which symbol is on the back of an Irish 2€ coin?", a: "A Celtic harp", w: ["A football", "A seagull"] },
+  { q: "What colour is Galway's famous GAA jersey?", a: "Green and white", w: ["Red and black", "Yellow and blue"] },
+  { q: "What colour are the traditional Dublin buses in O'Connell Street?", a: "Yellow and blue", w: ["Red only", "Pink and green"] },
+  { q: "What is a 'scone' in Ireland?", a: "A small baked sweet bread/cake", w: ["A type of soup", "A fish sandwich"] },
+  { q: "Where did the cheap shamrock fridge magnets supposedly come from?", a: "China", w: ["Mars", "Spain"] }
+];
+
+const DEFAULT_STATE = {
+  introSeen: false,
+  teacherMode: false,
+  currentScene: 'cliffs_of_moher',
+  inventory: ['umbrella', 'dead_phone', 'left_shoe'],
+  score: 0,
+  visited: {},
+  hintCount: {},
+  shoeNpcs: [],
+  achievements: [],
+  flags: {
+    s1_umbrella_broken: false, s1_board_read: false, s1_mick_distracted: false, s1_rope_taken: false, s1_bob_deal_made: false, s1_hat_rescued: false,
+    galway_unlocked: false, gaa_unlocked: false, dublin_unlocked: false, airport_unlocked: false,
+    s2_siobhan_q: 0, s2_siobhan_quiz_passed: false, s2_extra_scone_q: 0, s2_phone_read: false,
+    s2_dog_moved: false, s2_coin_taken: false, s2_tape_taken: false, s2_declan_helped: false,
+    s3_tom_quiz_passed: false, s3_balloon_taken: false, s3_seagull_distracted: false, s3_scarf_rescued: false,
+    s4_shop_q: 0, s4_shop_quiz_passed: false, s4_board_read: false, s4_machine_complimented: false, s4_machine_cleaned: false, s4_ticket_fished: false,
+    s5_tea_taken: false, s5_map_taken: false, s5_coin_taken: false, s5_timetable_cleaned: false, s5_leap_card_topped_up: false,
+    s6_tray_items: [], s6_q_step: 0, s6_final_quiz: [], s6_final_idx: 0, s6_final_score: 0
+  }
+};
+
+let state = loadState();
+let currentVerb = 'LOOK';
+let selectedItem = null;
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+const imgCache = {};
+let frameCount = 0;
+
+function shuffle(arr) {
+  return [...arr].sort(() => Math.random() - 0.5);
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('escape_ireland_v13');
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+}
+function saveState() { localStorage.setItem('escape_ireland_v13', JSON.stringify(state)); }
+function addScore(n) { state.score += n; document.getElementById('score-badge').textContent = `PTS: ${state.score}`; }
+
+function unlockAchievement(id, title, pts = 25) {
+  if (state.achievements.includes(id)) return;
+  state.achievements.push(id);
+  addScore(pts);
+  SFX.ach();
+  const toast = document.getElementById('achievement-toast');
+  toast.textContent = `🏆 ACHIEVEMENT: ${title} (+${pts} pts)`;
+  toast.style.display = 'block';
+  setTimeout(() => { toast.style.display = 'none'; }, 3200);
+  saveState();
+}
+
+function handleLeftShoeNpc(npcId, customMsg) {
+  if (!state.shoeNpcs.includes(npcId)) {
+    state.shoeNpcs.push(npcId);
+    if (state.shoeNpcs.length >= 3) unlockAchievement('soggy_fashionista', 'Soggy Fashionista', 25);
+  }
+  saveState();
+  return say(customMsg);
+}
+
+/* === TEACHER MODE (CÓDIGO 1981) === */
+const TEACHER_CODE = '1981';
+
+function openTeacherModal() {
+  SFX.click();
+  if (state.teacherMode) {
+    openGoTo();
+    return;
+  }
+  document.getElementById('teacher-code-input').value = '';
+  document.getElementById('teacher-error').textContent = '';
+  document.getElementById('teacher-modal').style.display = 'flex';
+  setTimeout(() => document.getElementById('teacher-code-input').focus(), 50);
+}
+
+function closeTeacherModal() {
+  SFX.click();
+  document.getElementById('teacher-modal').style.display = 'none';
+}
+
+function submitTeacherCode() {
+  const input = document.getElementById('teacher-code-input').value.trim();
+  if (input !== TEACHER_CODE) {
+    SFX.error();
+    document.getElementById('teacher-error').textContent = 'Incorrect code. Try again.';
+    return;
+  }
+  activateTeacherMode();
+  closeTeacherModal();
+}
+
+function activateTeacherMode() {
+  state.teacherMode = true;
+  state.introSeen = true;
+  const f = state.flags;
+  f.galway_unlocked = true;
+  f.gaa_unlocked = true;
+  f.dublin_unlocked = true;
+  f.airport_unlocked = true;
+  f.s1_board_read = true;
+  f.s1_mick_distracted = true;
+  f.s1_bob_deal_made = true;
+  f.s2_phone_read = true;
+  f.s2_dog_moved = true;
+  f.s3_seagull_distracted = true;
+  f.s4_board_read = true;
+  f.s4_machine_complimented = true;
+  f.s4_machine_cleaned = true;
+  f.s5_timetable_cleaned = true;
+  f.s5_leap_card_topped_up = true;
+
+  Object.keys(ITEMS).forEach(id => {
+    if (!state.inventory.includes(id)) state.inventory.push(id);
+  });
+
+  ['weather_veteran', 'soggy_fashionista', 'smooth_talker'].forEach(ach => {
+    if (!state.achievements.includes(ach)) state.achievements.push(ach);
+  });
+
+  addScore(250);
+  saveState();
+  SFX.victory();
+  render();
+  say("<b>🎓 TEACHER MODE ACTIVATED!</b> All scenes (including Victory Gate), all items, and all achievements are now unlocked. Open <b>🗺️ GO TO</b> to jump anywhere!");
+}
+
+function startGame() {
+  SFX.scene();
+  state.introSeen = true;
+  document.getElementById('intro-screen').style.display = 'none';
+  if (!state.visited[state.currentScene]) {
+    state.visited[state.currentScene] = true;
+    openGuide();
+  }
+  saveState();
+  updateTrackLabel();
+  say("Welcome to the Cliffs of Moher! Try <b>LOOK</b>, <b>TALK</b>, and <b>USE</b> on everything.");
+}
+
+function resetGame() {
+  SFX.click();
+  state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+  selectedItem = null; currentVerb = 'LOOK';
+  localStorage.removeItem('escape_ireland_v13');
+  document.getElementById('intro-screen').style.display = 'flex';
+  updateTrackLabel();
+  render();
+}
+
+function addItem(id) { if (!state.inventory.includes(id)) { state.inventory.push(id); SFX.pickup(); } }
+function removeItem(id) { state.inventory = state.inventory.filter(x => x !== id); if (selectedItem === id) selectedItem = null; }
+
+function say(text, options = []) {
+  SFX.talk();
+  document.getElementById('log-text').innerHTML = text;
+  const dlg = document.getElementById('dialogue-options');
+  dlg.innerHTML = '';
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'dlg-btn'; btn.textContent = opt.label;
+    btn.onclick = () => { SFX.click(); opt.action(); };
+    dlg.appendChild(btn);
+  });
+}
+
+function setVerb(v) {
+  SFX.click(); currentVerb = v; selectedItem = null;
+  updateActionBar();
+  document.querySelectorAll('.verb-btn').forEach(b => b.classList.toggle('active', b.dataset.verb === v));
+  renderInventory();
+}
+
+function updateActionBar(hoverText = null) {
+  const bar = document.getElementById('action-bar');
+  if (hoverText) { bar.textContent = `> ${hoverText}`; return; }
+  bar.textContent = selectedItem
+    ? `> ${currentVerb} [${ITEMS[selectedItem].name.toUpperCase()}] ${currentVerb === 'GIVE' ? 'TO...' : 'WITH...'}`
+    : `> ACTION: ${currentVerb}`;
+}
+
+function openGuide() {
+  const sc = SCENES[state.currentScene];
+  if (!sc.guide) return;
+  document.getElementById('guide-title').textContent = sc.guide.title;
+  document.getElementById('guide-text').innerHTML = sc.guide.text;
+  document.getElementById('guide-fact').innerHTML = `🍀 ${sc.guide.fact}`;
+  document.getElementById('guide-modal').style.display = 'flex';
+}
+function closeGuide() { SFX.click(); document.getElementById('guide-modal').style.display = 'none'; }
+
+function openGoTo() {
+  SFX.click();
+  const grid = document.getElementById('map-grid');
+  grid.innerHTML = '';
+  const f = state.flags;
+  const status = document.getElementById('map-status');
+  status.textContent = state.teacherMode
+    ? "🎓 Teacher Mode ON — all scenes unlocked!"
+    : "Travel across Ireland as you unlock new places!";
+  const locs = [
+    { id: 'cliffs_of_moher', label: '1. Cliffs of Moher', unlocked: true },
+    { id: 'shop_street_galway', label: '2. Shop Street, Galway', unlocked: f.galway_unlocked || state.teacherMode },
+    { id: 'gaa_pitch', label: '3. Local GAA Pitch', unlocked: f.gaa_unlocked || state.teacherMode },
+    { id: 'heuston_station', label: '4. Heuston Station', unlocked: f.dublin_unlocked || state.teacherMode },
+    { id: 'oconnell_street', label: "5. O'Connell Street", unlocked: f.dublin_unlocked || state.teacherMode },
+    { id: 'dublin_airport', label: '6. Dublin Airport', unlocked: f.airport_unlocked || state.teacherMode }
+  ];
+  if (state.teacherMode) {
+    locs.push({ id: 'victory_gate', label: '7. Victory Gate (Ending)', unlocked: true });
+  }
+  locs.forEach(l => {
+    const btn = document.createElement('button');
+    btn.className = 'dlg-btn';
+    btn.textContent = l.unlocked ? l.label : `🔒 ${l.label}`;
+    btn.disabled = !l.unlocked;
+    btn.onclick = () => jumpTo(l.id);
+    grid.appendChild(btn);
+  });
+  document.getElementById('goto-modal').style.display = 'flex';
+}
+function closeGoTo() { SFX.click(); document.getElementById('goto-modal').style.display = 'none'; }
+function jumpTo(sceneId) { closeGoTo(); goToScene(sceneId); }
+
+/* === PISTA DE 2 NIVELES (CRÍPTICA -> DIRECTA) === */
+function showHint() {
+  SFX.click();
+  const sc = state.currentScene;
+  const count = state.hintCount[sc] || 0;
+  state.hintCount[sc] = count + 1;
+  saveState();
+
+  const hints = {
+    cliffs_of_moher: [
+      "80 km/h winds are terrible for new umbrellas. And a ranger on a tea break only cares about live sports news.",
+      "USE your Closed Umbrella to break it. LOOK at the Board → Sports News, then TALK to Mick to steal the Rope. COMBINE Broken Umbrella + Rope and USE on Red Hat."
+    ],
+    shop_street_galway: [
+      "A dead phone can't tell you who Liam trusts. Dogs work for scones, and musicians work for shiny metal.",
+      "COMBINE Power Bank + Dead Phone, then LOOK at the Charged Phone so Declan talks to you. Talk to Siobhan about the dog and pass her quiz for a Scone, feed Biscuit, then COMBINE Duct Tape + 2€ Coin for Declan."
+    ],
+    gaa_pitch: [
+      "Seagulls hate crumbly explosions! If you have no scone left, you can always return to Galway with GO TO for another one.",
+      "COMBINE Balloon + Half Scone (or Warm Scone) = Crumb Bomb. USE it on the Scarf, then COMBINE Broken Hurley + Umbrella-Hook and USE on the Scarf."
+    ],
+    heuston_station: [
+      "Machine #3 has both feelings and a sticky rain-soaked slot. You might need something warm and damp from O'Connell Street.",
+      "Pass the Gift Shop quiz for the Shamrock Magnet. TALK to Machine #3 and compliment it. Go to O'Connell Street to make Steamy Cloth, clean the Machine, then USE Magnetic Fisher on it."
+    ],
+    oconnell_street: [
+      "Hot tea fixes paper maps. And check carefully where tired tourists sit if you're short a euro.",
+      "COMBINE Hot Barry's Tea + Wet Map = Steamy Cloth. LOOK at the Bench to find 1€ Coin. USE Steamy Cloth on Board, then USE 1€ Coin on Leap Card and GIVE it to Paddy."
+    ],
+    dublin_airport: [
+      "Follow standard airport security rules: place all electronics and any potentially dangerous items into the tray.",
+      "Select GIVE on your electronics and potentially dangerous items (your phone, magnetic tool, and anything suspicious) and click the Tray (3/3). Then TALK to Officer Murphy and pass 3/5 questions."
+    ]
+  };
+  const pair = hints[sc] || ["Read carefully!", "Explore every hotspot with LOOK and TALK."];
+  const level = count === 0 ? 0 : 1;
+  say(`<b>💡 HINT (${level === 0 ? 'Cryptic' : 'Direct'}):</b> <i>"${pair[level]}"</i>`);
+}
+
+function openPhone() {
+  const sms = {
+    cliffs_of_moher: "SMS from Liam: <i>'Still stuck on the cliffs? Get a lift to Galway!'</i>",
+    shop_street_galway: "SMS from Liam: <i>'Find Declan the busker on Shop Street. Tell him I sent you!'</i>",
+    gaa_pitch: "SMS from Liam: <i>'Cormac has your passport in his bag. Watch out for the seagulls!'</i>",
+    heuston_station: "SMS from Liam: <i>'Be nice to the ticket machine. Seriously, it holds grudges.'</i>",
+    oconnell_street: "SMS from Liam: <i>'Bus 700 goes to Terminal 1. Good luck!'</i>",
+    dublin_airport: "SMS from Liam: <i>'Final call!! Empty your pockets at security and run!'</i>"
+  };
+  if (state.currentScene === 'shop_street_galway') state.flags.s2_phone_read = true;
+  saveState();
+  return say(`<b>📲 Charged Phone:</b> ${sms[state.currentScene] || ITEMS.charged_phone.desc}`, [
+    { label: "Reply: Where is my right shoe?", action: () => say("Liam: <i>'I think I left it on the bus to Galway. Don't ask.'</i>") },
+    { label: "Reply: Are you enjoying Dublin?", action: () => say("Liam: <i>'Grand! Just ate a spice bag. Don't miss the flight!'</i>") }
+  ]);
+}
+
+function onItemClick(id) {
+  SFX.click();
+  if (currentVerb === 'USE' && id === 'umbrella' && !selectedItem) {
+    if (state.currentScene === 'cliffs_of_moher') {
+      removeItem('umbrella'); addItem('broken_umbrella'); state.flags.s1_umbrella_broken = true;
+      addScore(20);
+      if (!state.flags.s1_board_read) unlockAchievement('weather_veteran', 'Weather Veteran', 25);
+      saveState(); render();
+      return say("<b>FWOOSH! (+20 pts)</b> The 80 km/h Atlantic wind instantly flips your umbrella inside out! Now you have a <b>Broken Umbrella</b>.");
+    } else {
+      return say("You open the umbrella indoors. Bad luck! Try opening it somewhere much windier.");
+    }
+  }
+  if ((currentVerb === 'LOOK' || (currentVerb === 'USE' && !selectedItem)) && id === 'charged_phone') {
+    return openPhone();
+  }
+  if (currentVerb === 'COMBINE') {
+    if (!selectedItem) { selectedItem = id; updateActionBar(); renderInventory(); return; }
+    if (selectedItem === id) { selectedItem = null; updateActionBar(); renderInventory(); return; }
+    if (selectedItem === 'left_shoe' || id === 'left_shoe') {
+      SFX.error(); selectedItem = null; renderInventory();
+      return say("Putting a wet left shoe on that accomplishes nothing. Pure modern art, though.");
+    }
+    const combo = COMBINATIONS.find(c => (c.a === selectedItem && c.b === id) || (c.b === selectedItem && c.a === id));
+    if (combo) {
+      SFX.combine();
+      removeItem(combo.a); removeItem(combo.b); addItem(combo.out);
+      addScore(combo.pts);
+      say(`<b>DEADLY! (+${combo.pts} pts)!</b> ${combo.msg}`);
+    } else {
+      SFX.error();
+      say("Those two don't combine. Try another combination!");
+    }
+    selectedItem = null; saveState(); render(); return;
+  }
+  if (currentVerb === 'USE' || currentVerb === 'GIVE') {
+    if (selectedItem === 'euro_coin_1' && id === 'leap_card' && currentVerb === 'USE') {
+      SFX.combine(); removeItem('euro_coin_1'); state.flags.s5_leap_card_topped_up = true;
+      addScore(40); say("Leap Card topped up with 1€! Grand! (+40 pts)");
+      saveState(); render(); return;
+    }
+    selectedItem = id; updateActionBar(); renderInventory();
+    say(`Selected <b>${ITEMS[id].name}</b>. Click where to ${currentVerb} it.`);
+    return;
+  }
+  if (currentVerb === 'LOOK') {
+    say(`<b>${ITEMS[id].name}:</b> ${ITEMS[id].desc}`);
+  } else {
+    say(`Choose <b>USE</b>, <b>GIVE</b> or <b>COMBINE</b> to act on ${ITEMS[id].name}.`);
+  }
+}
+
+function goToScene(name) {
+  const fade = document.getElementById('fade-overlay');
+  fade.classList.add('active');
+  setTimeout(() => {
+    if (name === 'victory_gate') SFX.victory(); else SFX.scene();
+    state.currentScene = name; selectedItem = null; saveState();
+    updateTrackLabel();
+    if (soundEnabled) scheduleMusic();
+    render();
+    fade.classList.remove('active');
+    if (!state.visited[name] && SCENES[name].guide) {
+      state.visited[name] = true; saveState(); openGuide();
+    }
+  }, 220);
+}
+
+function drawRemovedBadge(xPct, yPct, w = 68, h = 44) {
+  const x = (xPct / 100) * canvas.width;
+  const y = (yPct / 100) * canvas.height;
+  ctx.save();
+  ctx.fillStyle = 'rgba(12, 18, 28, 0.72)';
+  ctx.strokeStyle = 'rgba(74, 222, 128, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.fillRect(x - w / 2, y - h / 2, w, h);
+  ctx.strokeRect(x - w / 2, y - h / 2, w, h);
+  ctx.fillStyle = '#4ade80';
+  ctx.font = 'bold 16px "VT323", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('✓ TAKEN', x, y);
+  ctx.restore();
+}
+
+function animate() {
+  frameCount++;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const curScene = state.currentScene;
+  if (!imgCache[curScene]) { imgCache[curScene] = new Image(); imgCache[curScene].src = SCENE_IMAGES[curScene]; }
+  if (imgCache[curScene].complete && imgCache[curScene].naturalWidth !== 0) {
+    ctx.drawImage(imgCache[curScene], 0, 0, canvas.width, canvas.height);
+  }
+
+  const f = state.flags;
+  if (curScene === 'cliffs_of_moher') {
+    if (f.s1_rope_taken) drawRemovedBadge(91, 68, 72, 34);
+    if (f.s1_hat_rescued) drawRemovedBadge(38, 64, 72, 34);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      let wx = ((frameCount * 9 + i * 210) % (canvas.width + 120)) - 120;
+      let wy = 70 + (i * 55);
+      ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 90, wy + Math.sin(frameCount * 0.05 + i) * 6); ctx.stroke();
+    }
+  } else if (curScene === 'shop_street_galway') {
+    if (f.s2_coin_taken) drawRemovedBadge(71, 88, 62, 26);
+    if (f.s2_tape_taken) drawRemovedBadge(92, 84, 62, 26);
+  } else if (curScene === 'gaa_pitch') {
+    if (f.s3_balloon_taken) drawRemovedBadge(15, 78, 68, 32);
+    if (f.s3_scarf_rescued) drawRemovedBadge(90, 66, 72, 32);
+  } else if (curScene === 'oconnell_street') {
+    if (f.s5_tea_taken) drawRemovedBadge(14, 62, 60, 30);
+    if (f.s5_map_taken) drawRemovedBadge(28, 74, 60, 30);
+    const alpha = 0.06 + Math.sin(frameCount * 0.08) * 0.04;
+    ctx.fillStyle = `rgba(56, 189, 248, ${alpha})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  } else if (curScene === 'dublin_airport') {
+    const isRed = Math.floor(frameCount / 25) % 2 === 0;
+    const lx = 638, ly = 114;
+    ctx.save();
+    ctx.fillStyle = isRed ? 'rgba(239, 68, 68, 0.92)' : 'rgba(74, 222, 128, 0.92)';
+    ctx.shadowColor = isRed ? '#ef4444' : '#4ade80';
+    ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(lx, ly, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  if (['cliffs_of_moher', 'shop_street_galway', 'oconnell_street', 'victory_gate'].includes(curScene)) {
+    ctx.strokeStyle = 'rgba(210, 235, 255, 0.35)'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 40; i++) {
+      let rx = (Math.sin(i * 314 + frameCount * 0.05) * 0.5 + 0.5) * canvas.width;
+      let ry = ((i * 17 + frameCount * 7) % canvas.height);
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 12); ctx.stroke();
+    }
+  }
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.07)';
+  for (let y = 0; y < canvas.height; y += 4) ctx.fillRect(0, y, canvas.width, 2);
+  requestAnimationFrame(animate);
+}
+
+/* === ESCENAS (CON PISTAS DE LA OVEJA WOOLLY INTEGRADAS) === */
+const SCENES = {
+  cliffs_of_moher: {
+    title: "1/6 · CLIFFS OF MOHER",
+    guide: {
+      title: "GUIDEBOOK: CLIFFS OF MOHER (CO. CLARE)",
+      text: "The Cliffs of Moher rise up to 214 meters above the Atlantic Ocean on the west coast of Ireland.",
+      fact: "Irish slang: <b>'Grand'</b> means fine or okay."
+    },
+    hotspots: () => [
+      { id: 'notice_board', label: 'Board', x: 10, y: 66, desc: "A wooden board covered in leaflets and notices." },
+      { id: 'bob', label: 'Bob', x: 62, y: 55, npc: true, desc: "A worried tourist in a yellow raincoat." },
+      { id: 'stone_wall', label: 'Red Hat', x: 38, y: 64, desc: "Bob's red hat stuck dangerously on a cliff ledge!", hidden: state.flags.s1_hat_rescued },
+      { id: 'rope', label: 'Rope', x: 91, y: 68, desc: "A thick rope tied near the hut.", hidden: state.flags.s1_rope_taken },
+      { id: 'ranger_mick', label: 'Mick', x: 78, y: 54, npc: true, desc: "Park Ranger Mick, holding his tea mug like a trophy." },
+      { id: 'ocean', label: 'Atlantic', x: 20, y: 36, desc: "Wild Atlantic waves crashing 214 meters below." },
+      { id: 'hut', label: 'Hut', x: 88, y: 32, desc: "Mick's tiny wooden ranger hut. Smells strongly of Barry's Tea." }
+    ],
+    interact: (t) => {
+      const f = state.flags;
+      if (t === 'ocean') return say("The Atlantic Ocean roars below. Next stop west: New York City! Better not drop your passport.");
+      if (t === 'hut') return say("A wooden ranger hut held together by paint, rust, and pure Irish stubbornness. There's a radio buzzing inside.");
+      if (t === 'notice_board') {
+        return say("Three soggy posters are pinned to the board. Which one do you read?", [
+          { label: "Weather Alert", action: () => say("<i>'Wind: 80 km/h (Code Orange). Keep umbrellas closed unless you want a broken hook!'</i>") },
+          { label: "Missing Sheep", action: () => say("<i>'Lost: One fluffy sheep named Woolly. Answers to Barry's Tea.'</i>") },
+          { label: "Sports News", action: () => { f.s1_board_read = true; saveState(); say("<i>'BREAKING: The Galway vs Cork Hurling match just started live on the radio!'</i>"); } }
+        ]);
+      }
+      if (t === 'stone_wall') {
+        if (currentVerb === 'USE' && selectedItem === 'umbrella_hook') {
+          if (!f.s1_bob_deal_made) return say("You should talk to Bob before risking your life for his hat.");
+          f.s1_hat_rescued = true; f.galway_unlocked = true; addItem('power_bank'); addScore(60); saveState(); render();
+          return say("You rescued Bob's hat (+60 pts)! Bob: <i>'Ah, grand! Here's my <b>Power Bank</b>! My car is headed to Galway.'</i>", [
+            { label: "Drive to Shop Street, Galway →", action: () => goToScene('shop_street_galway') }
+          ]);
+        }
+        return say("Way too far to reach by hand.");
+      }
+      if (t === 'rope') {
+        if (currentVerb === 'TAKE') {
+          if (!f.s1_mick_distracted) { SFX.error(); return say("Mick shouts: <i>'Hands off my rope!'</i>"); }
+          f.s1_rope_taken = true; addItem('rope'); saveState(); render(); return say("You grabbed the <b>Thick Rope</b>!");
+        }
+        return say("A sturdy rope attached to the hut.");
+      }
+      if (t === 'bob' && (currentVerb === 'TALK' || currentVerb === 'GIVE')) {
+        if (selectedItem === 'left_shoe') return handleLeftShoeNpc('bob', "Bob: <i>'Thanks, but I need a hat, not a wet left shoe.'</i>");
+        if (f.s1_bob_deal_made) {
+          return say("Bob: <i>'Any luck with my hat? Get it off that cliff ledge and the <b>Power Bank</b> plus a lift to Galway are yours!'</i>", [
+            { label: "Is the weather always this crazy?", action: () => say("Bob: <i>'They say if you don't like Irish weather, wait five minutes. It'll get wetter!'</i>") },
+            { label: "What's the craic with Ranger Mick?", action: () => say("Bob: <i>'He says he's on a tea break since 2019. Only sports ever wake him up.'</i>") }
+          ]);
+        }
+        return say("Bob: <i>'Oh thank goodness! My hat blew onto the cliff ledge! Eighty kilometres an hour!'</i>", [
+          { label: "Explain your situation (lost passport & 1% battery)", action: () => say("You explain that your friend Liam accidentally took your Spanish passport, your flight leaves from Dublin tonight, and your phone is dying at 1%!<br><br>Bob: <i>'Ah, sure you're having a right nightmare! Listen, I have a fully charged <b>Power Bank</b> and my car is headed to Galway... help me get my red hat off that ledge and we've got a deal!'</i>", [
+            { label: "Deal! I'll try to rescue your hat.", action: () => { f.s1_bob_deal_made = true; saveState(); say("Bob: <i>'Really? You're a lifesaver! Bring it back and the <b>Power Bank</b> plus a lift to Galway are yours.'</i>"); } },
+            { label: "What's the craic with Ranger Mick?", action: () => say("Bob: <i>'He says he's on a tea break since 2019. Only sports ever wake him up.'</i>") }
+          ]) },
+          { label: "Is the weather always this crazy?", action: () => say("Bob: <i>'They say if you don't like Irish weather, wait five minutes. It'll get wetter!'</i>") },
+          { label: "What's the craic with Ranger Mick?", action: () => say("Bob: <i>'He says he's on a tea break since 2019. Only sports ever wake him up.'</i>") }
+        ]);
+      }
+      if (t === 'ranger_mick' && (currentVerb === 'TALK' || currentVerb === 'GIVE')) {
+        if (selectedItem === 'left_shoe') return handleLeftShoeNpc('mick', "Mick: <i>'Leave that out for the sheep, will ya?'</i>");
+        const opts = [
+          { label: "Can you help that tourist?", action: () => say("Mick: <i>'Ah, sure he's grand. Nobody falls in on a Thursday.'</i>") },
+          { label: "Can I borrow that rope for Bob's hat?", action: () => say("Mick: <i>'Borrow my rope? That rope is government property! Well... technically I use it to tie my sheep Woolly to the bumper, but still, no!'</i>") },
+          { label: "How long is your tea break?", action: () => say("Mick: <i>'Officially? Started in 2019. Never rush a good cup of Barry's Tea.'</i>") }
+        ];
+        if (f.s1_board_read) opts.push({ label: "The Galway vs Cork hurling match just started!", action: () => { f.s1_mick_distracted = true; saveState(); say("Mick drops his mug! <i>'WHAT?! Up Galway!'</i> He runs behind the hut. The <b>Rope</b> is unguarded."); } });
+        return say("Ranger Mick stares at the rain, completely unbothered.", opts);
+      }
+    }
+  },
+  shop_street_galway: {
+    title: "2/6 · SHOP STREET, GALWAY",
+    guide: {
+      title: "GUIDEBOOK: SHOP STREET (GALWAY)",
+      text: "Galway is famous for its colorful shopfronts, cozy pubs, and street musicians (buskers).",
+      fact: "Irish slang: <b>'Sound'</b> = nice/cool. <b>'What's the craic?'</b> = How are you?"
+    },
+    hotspots: () => [
+      { id: 'siobhan', label: 'Siobhan', x: 37, y: 56, npc: true, desc: "Friendly café owner standing in the red doorway." },
+      { id: 'declan', label: 'Declan', x: 50, y: 62, npc: true, desc: "A busker sitting on a crate with his acoustic guitar." },
+      { id: 'euro_coin_2', label: '2€ Coin', x: 71, y: 88, desc: "A shiny 2€ coin on the wet cobblestones.", hidden: state.flags.s2_coin_taken },
+      { id: 'biscuit_dog', label: 'Biscuit', x: 82, y: 70, npc: true, desc: "A stubborn orange dog." },
+      { id: 'duct_tape', label: 'Tape', x: 92, y: 84, desc: "A roll of grey duct tape near Biscuit.", hidden: state.flags.s2_tape_taken },
+      { id: 'phone_box', label: 'Phone Box', x: 16, y: 54, desc: "A classic Irish green telephone box." },
+      { id: 'pub_sign', label: 'Pub Sign', x: 78, y: 20, desc: "Wooden sign advertising trad music tonight." }
+    ],
+    interact: (t) => {
+      const f = state.flags;
+      if (t === 'phone_box') return say("A classic Irish green telephone box! A sticker inside says: <i>'Out of order since 2004. Great for hiding from rain.'</i>");
+      if (t === 'pub_sign') return say("<i>'LIVE TRAD MUSIC TONIGHT — Fiddle, Bodhrán & Free Craic! No dogs unless named Biscuit.'</i>");
+      if (t === 'euro_coin_2' && currentVerb === 'TAKE') { f.s2_coin_taken = true; addItem('euro_coin_2'); saveState(); render(); return say("You picked up a <b>2€ Coin</b>!"); }
+      if (t === 'duct_tape' && currentVerb === 'TAKE') {
+        if (!f.s2_dog_moved) { SFX.error(); return say("Biscuit growls! He looks hungry."); }
+        f.s2_tape_taken = true; addItem('duct_tape'); saveState(); render(); return say("You grabbed the <b>Duct Tape</b>!");
+      }
+      if (t === 'biscuit_dog') {
+        if ((currentVerb === 'GIVE' || currentVerb === 'USE') && selectedItem === 'scone') {
+          removeItem('scone'); addItem('half_scone'); f.s2_dog_moved = true; addScore(30); saveState(); render();
+          return say("Biscuit gobbles half the scone and wanders off (+30 pts)! You kept a <b>Half Scone</b>.");
+        }
+        if (selectedItem === 'left_shoe') return handleLeftShoeNpc('biscuit', "Biscuit sniffs the shoe and looks deeply offended.");
+        return say("Biscuit ignores you. Maybe he's a food critic.");
+      }
+      if (t === 'siobhan' && (currentVerb === 'TALK' || currentVerb === 'GIVE')) {
+        if (selectedItem === 'left_shoe') return handleLeftShoeNpc('siobhan', "Siobhan: <i>'Love, this is a bakery, not a cobbler's!'</i>");
+        if (f.s2_siobhan_quiz_passed) {
+          if (!state.inventory.includes('scone') && !state.inventory.includes('half_scone') && !state.inventory.includes('crumb_bomb') && !f.s3_seagull_distracted) {
+            return say("Siobhan: <i>'Out of scones already? Answer a quick bonus question and I'll bake you another!'</i>", [
+              { label: "Take Bonus Question for Extra Scone", action: () => askExtraSconeQuiz() }
+            ]);
+          }
+          return say("Siobhan: <i>'Enjoy the scone, love! Biscuit loves them too. Though a fluffy sheep tried to steal one from the window this morning!'</i>");
+        }
+        return say("Siobhan: <i>'Céad míle fáilte! Welcome to my café on Shop Street. What's the craic?'</i>", [
+          { label: "Tell me about Galway!", action: () => say("Siobhan: <i>'Best city in Ireland! Colourful shopfronts, friendly people, and live music on every corner. Oh, and a very fluffy sheep tried to steal a scone here this morning!'</i>", [
+            { label: "Back to Siobhan", action: () => SCENES.shop_street_galway.interact('siobhan') }
+          ]) },
+          { label: "Do you know Declan the busker?", action: () => say("Siobhan: <i>'Ah, Declan's sound! He plays great tunes when he isn't losing his guitar pick.'</i>", [
+            { label: "Back to Siobhan", action: () => SCENES.shop_street_galway.interact('siobhan') }
+          ]) },
+          { label: "How do I get past that orange dog (Biscuit)?", action: () => say("Siobhan: <i>'Ha! Biscuit works strictly for warm scones. Tell you what: pass my little Irish quiz and I'll give you one for free!'</i>", [
+            { label: "Start Siobhan's Quiz (for a Warm Scone) →", action: () => askSiobhanQuiz() }
+          ]) }
+        ]);
+      }
+      if (t === 'declan') {
+        if (selectedItem === 'left_shoe') return handleLeftShoeNpc('declan', "Declan: <i>'What am I meant to play with that, a percussion solo?'</i>");
+        if (!f.s2_phone_read) {
+          return say("Declan ignores you completely, tapping his foot. <i>'Busy rehearsing, mate. Don't bother me unless you've got a good reason.'</i>");
+        }
+        if ((currentVerb === 'GIVE' || currentVerb === 'USE') && selectedItem === 'shiny_pick') {
+          removeItem('shiny_pick'); f.s2_declan_helped = true; f.gaa_unlocked = true; addItem('bus_pass'); addScore(60); saveState(); render();
+          return say("Declan shreds an Irish jig (+60 pts)! <i>'Deadly! Take this <b>Bus Pass</b> to the GAA Pitch!'</i>", [
+            { label: "Take bus to GAA Pitch →", action: () => goToScene('gaa_pitch') }
+          ]);
+        }
+        if (currentVerb === 'TALK') {
+          return say("Declan: <i>'Aha! You're Liam's friend! I'd give you my bus pass, but I can't busk without a shiny pick.'</i>");
+        }
+      }
+    }
+  },
+  gaa_pitch: {
+    title: "3/6 · LOCAL GAA PITCH",
+    guide: {
+      title: "GUIDEBOOK: HURLING & THE GAA",
+      text: "Hurling is one of the fastest field sports in the world, played for over 3,000 years with a hurley and a sliotar.",
+      fact: "Irish slang: <b>'Fair play!'</b> means <i>'Well done!'</i>"
+    },
+    hotspots: () => [
+      { id: 'deflated_balloon', label: 'Balloon', x: 15, y: 78, desc: "A deflated red balloon left on the grass.", hidden: state.flags.s3_balloon_taken },
+      { id: 'old_tom', label: 'Old Tom', x: 73, y: 62, npc: true, desc: "The veteran GAA coach holding a clipboard." },
+      { id: 'cormac', label: 'Cormac', x: 62, y: 66, npc: true, desc: "A young fan wearing a green jersey." },
+      { id: 'green_scarf', label: 'Scarf', x: 90, y: 66, desc: "Cormac's green scarf guarded by a seagull!", hidden: state.flags.s3_scarf_rescued },
+      { id: 'goalposts', label: 'Goalposts', x: 20, y: 30, desc: "Tall H-shaped Hurling goalposts." },
+      { id: 'scoreboard', label: 'Scoreboard', x: 56, y: 30, desc: "Local match scoreboard." }
+    ],
+    interact: (t) => {
+      const f = state.flags;
+      if (t === 'goalposts') return say("H-shaped goalposts! In Hurling, shooting over the bar gives 1 point, and hitting the net gives 3 points (a goal).");
+      if (t === 'scoreboard') return say("<b>GALWAY 2-14 vs CORK 1-16</b>. No wonder Mick ran away from the cliffs!");
+      if (t === 'deflated_balloon' && currentVerb === 'TAKE') { f.s3_balloon_taken = true; addItem('deflated_balloon'); saveState(); render(); return say("You picked up the <b>Balloon</b>."); }
+      if (t === 'old_tom' && (currentVerb === 'TALK' || currentVerb === 'GIVE')) {
+        if (selectedItem === 'left_shoe') return handleLeftShoeNpc('tom', "Old Tom: <i>'You can't hit a sliotar with a shoe, lad!'</i>");
+        if (f.s3_tom_quiz_passed) return say("Old Tom: <i>'Fair play! Keep your eyes on the sliotar.'</i>");
+        return say("Old Tom: <i>'Morning, lad! The match was delayed 10 minutes earlier because a woolly sheep ran right toward the train station!'</i>", [
+          { label: "Tell me about Hurling!", action: () => say("Old Tom: <i>'Fastest field sport in the world! Played in Ireland for over 3,000 years with an ash stick called a <b>hurley</b>.'</i>", [
+            { label: "Back to Old Tom", action: () => SCENES.gaa_pitch.interact('old_tom') }
+          ]) },
+          { label: "What's wrong with Cormac?", action: () => say("Old Tom: <i>'A massive Galway seagull stole his lucky green scarf. It's right up there on the fence!'</i>", [
+            { label: "Back to Old Tom", action: () => SCENES.gaa_pitch.interact('old_tom') }
+          ]) },
+          { label: "Do you have a long stick or hurley I can borrow?", action: () => say("Old Tom: <i>'A broken hurley? I've got one right here... but only if you prove you know the game!'</i>", [
+            { label: "Answer Old Tom's Question →", action: () => askOldTomQuiz() }
+          ]) }
+        ]);
+      }
+      if (t === 'green_scarf') {
+        if (currentVerb === 'USE' && selectedItem === 'crumb_bomb') {
+          f.s3_seagull_distracted = true;
+          removeItem('crumb_bomb');
+          addScore(30); saveState(); render();
+          return say("<b>BOOM (+30 pts)!</b> The Crumb Bomb explodes in a shower of warm scone crumbs! The seagull flees in pure panic!");
+        }
+        if (currentVerb === 'USE' && (selectedItem === 'deflated_balloon' || selectedItem === 'half_scone' || selectedItem === 'scone')) {
+          SFX.error();
+          return say("That alone won't scare a Galway seagull! Try <b>combining the Balloon with a Scone</b> to make a Crumb Bomb. (If you have no scone left, use <b>GO TO → Shop Street, Galway</b> and ask Siobhan!)");
+        }
+        if (currentVerb === 'USE' && selectedItem === 'mega_grabber') {
+          if (!f.s3_seagull_distracted) { SFX.error(); return say("SQUAWK! That seagull is furious! You need a loud Crumb Bomb (Balloon + Scone) first."); }
+          f.s3_scarf_rescued = true; addItem('green_scarf'); addScore(50); saveState(); render();
+          return say("You grabbed the <b>Green Scarf</b> (+50 pts)!");
+        }
+        return say("High up in the seagull's nest.");
+      }
+      if (t === 'cormac') {
+        if (selectedItem === 'left_shoe') return handleLeftShoeNpc('cormac', "Cormac: <i>'Ew, no! Keep your soggy shoe.'</i>");
+        if ((currentVerb === 'GIVE' || currentVerb === 'USE') && selectedItem === 'green_scarf') {
+          removeItem('green_scarf'); addItem('passport'); f.dublin_unlocked = true; addScore(70); saveState(); render();
+          return say("Cormac: <i>'YES! Fair play! Here is your <b>PASSPORT</b> (+70 pts)! <b>DUBLIN IS NOW UNLOCKED</b> on your 🗺️ GO TO map!'</i>", [
+            { label: "Travel to Heuston Station (Dublin) →", action: () => goToScene('heuston_station') }
+          ]);
+        }
+        if (currentVerb === 'TALK') {
+          return say("Cormac: <i>'I've got Liam's bag and your passport! But an evil seagull stole my lucky green scarf. No scarf, no passport!'</i>");
+        }
+      }
+    }
+  },
+  heuston_station: {
+    title: "4/6 · HEUSTON STATION",
+    guide: {
+      title: "GUIDEBOOK: HEUSTON STATION (DUBLIN)",
+      text: "Opened in 1846, Heuston is one of Dublin's main railway stations, connecting the capital with Galway, Cork, and Limerick.",
+      fact: "Irish phrase: <b>'Céad míle fáilte'</b> means <i>'A hundred thousand welcomes'</i>."
+    },
+    hotspots: () => [
+      { id: 'dep_board', label: 'Board', x: 15, y: 55, desc: "Digital departures board showing train platforms." },
+      { id: 'souvenir_shop', label: 'Shop', x: 31, y: 62, npc: true, desc: "Overpriced Irish souvenir stall." },
+      { id: 'ticket_machine', label: 'Machine', x: 86, y: 66, desc: "Red ticket vending machine covered in grime and attitude." },
+      { id: 'seamus', label: 'Seamus', x: 75, y: 68, npc: true, desc: "Train inspector checking his watch." },
+      { id: 'station_clock', label: 'Clock', x: 50, y: 40, desc: "Historic railway clock from 1846." },
+      { id: 'train', label: 'Train', x: 61, y: 62, desc: "The InterCity train back to Galway." }
+    ],
+    interact: (t) => {
+      const f = state.flags;
+      if (t === 'station_clock') return say("Opened in 1846! Unlike the trains, this clock has never missed a beat.");
+      if (t === 'train') return say("The InterCity express to Galway. Tempting... but your flight is in Dublin!");
+      if (t === 'dep_board') { f.s4_board_read = true; saveState(); return say("DEPARTURES: <i>'Airport Bus transfer departs Platform 4 in 10 minutes!'</i>"); }
+      if (t === 'souvenir_shop' && (currentVerb === 'TALK' || currentVerb === 'GIVE')) {
+        if (selectedItem === 'left_shoe') return handleLeftShoeNpc('shopkeeper', "Shopkeeper: <i>'Stick a shamrock sticker on it and I'll sell it for 35 euros!'</i>");
+        if (f.s4_shop_quiz_passed) return say("Shopkeeper: <i>'No refunds on the magnets! Mind how you go!'</i>");
+        return askGiftShopQuiz();
+      }
+      if (t === 'ticket_machine') {
+        if (currentVerb === 'TALK') {
+          return say("The red machine hums stubbornly. A sticker reads: <i>'On strike until treated with respect.'</i>", [
+            { label: "You have very nice buttons!", action: () => {
+              f.s4_machine_complimented = true;
+              unlockAchievement('smooth_talker', 'Smooth Talker', 25);
+              addScore(20); saveState();
+              say("The machine blushes (+20 pts)! <i>'BEEP... THANK YOU. EMOTIONAL STATUS: GRAND.'</i>");
+            }},
+            { label: "Give me my ticket, useless box!", action: () => { SFX.error(); say("The machine spits out a receipt: <i>'RUDE.'</i>"); } }
+          ]);
+        }
+        if (currentVerb === 'USE' && selectedItem === 'steamy_cloth') {
+          f.s4_machine_cleaned = true; addScore(30); saveState();
+          return say("You wiped the sticky rain grime off the ticket slot (+30 pts)! Now it can actually slide out.");
+        }
+        if (currentVerb === 'USE' && selectedItem === 'magnetic_fisher') {
+          if (!f.s4_machine_complimented) { SFX.error(); return say("The slot slams shut! The machine looks offended."); }
+          if (!f.s4_machine_cleaned) { SFX.error(); return say("The metal ticket is stuck in grime! Try something warm and damp from O'Connell Street."); }
+          if (f.s4_ticket_fished) return say("Empty slot now.");
+          f.s4_ticket_fished = true; addItem('single_ticket'); addScore(50); saveState(); render();
+          return say("CLINK (+50 pts)! You fished out a <b>Single Ticket</b>!");
+        }
+        return say("A metal ticket is jammed inside a dirty, moody machine.");
+      }
+      if (t === 'seamus') {
+        if (selectedItem === 'left_shoe') return handleLeftShoeNpc('seamus', "Seamus: <i>'I've seen weirder things left on the Galway line—like a fluffy sheep smelling of tea.'</i>");
+        if ((currentVerb === 'GIVE' || currentVerb === 'USE') && selectedItem === 'single_ticket') {
+          if (!f.s4_board_read) return say("Seamus: <i>'Check the departures board first!'</i>");
+          removeItem('single_ticket'); addItem('leap_card'); addScore(60); saveState(); render();
+          return say("Seamus: <i>'Deadly! Take this <b>Leap Card</b> (+60 pts)! Head to O'Connell Street!'</i>", [
+            { label: "Go to O'Connell Street →", action: () => goToScene('oconnell_street') }
+          ]);
+        }
+        if (currentVerb === 'TALK') {
+          return say("Seamus: <i>'Tickets, please! Machine #3 is a sensitive, messy yoke. And I swear I just saw a sheep smelling of Barry's Tea hop off the Galway train!'</i>");
+        }
+      }
+    }
+  },
+  oconnell_street: {
+    title: "5/6 · O'CONNELL STREET",
+    guide: {
+      title: "GUIDEBOOK: O'CONNELL STREET & THE SPIRE",
+      text: "The Spire of Dublin is a 120-meter tall stainless steel monument in the center of O'Connell Street.",
+      fact: "Irish slang: <b>'Deadly'</b> means <i>'awesome / super cool!'</i>"
+    },
+    hotspots: () => [
+      { id: 'tea_cart', label: 'Tea', x: 14, y: 62, desc: "A steaming cart selling hot Barry's Tea.", hidden: state.flags.s5_tea_taken },
+      { id: 'wet_map', label: 'Map', x: 28, y: 74, desc: "A wet paper map lying on the stone bench.", hidden: state.flags.s5_map_taken },
+      { id: 'bench', label: 'Bench', x: 28, y: 84, desc: "A wet stone bench where tired tourists rest." },
+      { id: 'timetable_board', label: state.flags.s5_timetable_cleaned ? 'BUS 700' : 'Board', x: 81, y: 58, desc: "Rain-covered bus timetable inside the shelter." },
+      { id: 'paddy', label: 'Paddy', x: 58, y: 56, npc: true, desc: "Driver of the yellow-and-blue Dublin Bus." },
+      { id: 'spire', label: 'Spire', x: 36, y: 30, desc: "The Spire of Dublin rising into the clouds." },
+      { id: 'post_box', label: 'Post Box', x: 90, y: 72, desc: "Traditional green Irish post box (An Post)." }
+    ],
+    interact: (t) => {
+      const f = state.flags;
+      if (t === 'spire') return say("<b>The Spire of Dublin</b>: 120 meters of stainless steel! Locals love giving it funny nicknames.");
+      if (t === 'post_box') return say("A classic green <b>An Post</b> mailbox. Before 1922, these were red—then Ireland painted them green!");
+      if (t === 'tea_cart' && currentVerb === 'TAKE') { f.s5_tea_taken = true; addItem('hot_tea'); saveState(); render(); return say("You grabbed <b>Hot Barry's Tea</b>!"); }
+      if (t === 'wet_map' && currentVerb === 'TAKE') { f.s5_map_taken = true; addItem('wet_map'); saveState(); render(); return say("You picked up a <b>Wet Map</b>."); }
+      if (t === 'bench' && currentVerb === 'LOOK') {
+        if (!f.s5_coin_taken) {
+          f.s5_coin_taken = true; addItem('euro_coin_1'); addScore(20); saveState(); render();
+          return say("You looked underneath the wet stone bench and found a shiny <b>1€ Coin</b> (+20 pts)!");
+        }
+        return say("Just chewing gum and rainwater under the bench.");
+      }
+      if (t === 'timetable_board') {
+        if (currentVerb === 'USE' && selectedItem === 'steamy_cloth') {
+          f.s5_timetable_cleaned = true; addScore(40); saveState(); render();
+          return say("Clean (+40 pts)! It says: <b>BUS 700 → TERMINAL 1</b>!");
+        }
+        return say(f.s5_timetable_cleaned ? "BUS 700 → TERMINAL 1." : "Covered in rainwater and grime.");
+      }
+      if (t === 'paddy') {
+        if (selectedItem === 'left_shoe') return handleLeftShoeNpc('paddy', "Paddy: <i>'Lost property office is closed, mate!'</i>");
+        if ((currentVerb === 'GIVE' || currentVerb === 'USE') && selectedItem === 'leap_card') {
+          if (!f.s5_timetable_cleaned) { SFX.error(); return say("Paddy: <i>'Sure you don't even know which bus you're looking for.'</i>"); }
+          if (!f.s5_leap_card_topped_up) { SFX.error(); return say("Paddy: <i>'1€ short! No free rides in Dublin.'</i>"); }
+          f.airport_unlocked = true; addItem('lucky_potato'); addScore(60); saveState();
+          return say("Paddy: <i>'Deadly! All aboard to Dublin Airport (+60 pts)! Take this <b>Lucky Potato</b> for security—it's tradition.'</i>", [
+            { label: "Ride to Dublin Airport →", action: () => goToScene('dublin_airport') }
+          ]);
+        }
+        if (currentVerb === 'TALK') {
+          return say("Paddy: <i>'Wrong bus? Not my problem. The timetable was right there... well, before the rain.'</i>", [
+            { label: "Nice Spire!", action: () => say("Paddy: <i>'120 metres of pure Irish metal. Some call it the big needle in the sky.'</i>") },
+            { label: "How's traffic?", action: () => say("Paddy: <i>'Grand, unless a sheep walks onto the motorway.'</i>") }
+          ]);
+        }
+      }
+    }
+  },
+  dublin_airport: {
+    title: "6/6 · DUBLIN AIRPORT SECURITY",
+    guide: {
+      title: "GUIDEBOOK: DUBLIN AIRPORT (TERMINAL 1)",
+      text: "Time for the final hurdle! Pass security and prove what you learned on your trip across Ireland.",
+      fact: "Irish slang: <b>'Yoke'</b> means <i>'thing / object'</i>."
+    },
+    hotspots: () => [
+      { id: 'plastic_tray', label: `Tray (${state.flags.s6_tray_items.length}/3)`, x: 16, y: 77, desc: "Security tray for electronics and potentially dangerous items." },
+      { id: 'officer_murphy', label: 'Murphy', x: 83, y: 62, npc: true, desc: "Strict airport security officer." },
+      { id: 'gate_sign', label: 'Gate Sign', x: 33, y: 15, desc: "Departure screen flashing FINAL CALL." },
+      { id: 'xray', label: 'X-Ray', x: 50, y: 60, desc: "The airport X-Ray conveyor belt." }
+    ],
+    interact: (t) => {
+      const f = state.flags;
+      if (t === 'gate_sign') return say("<b>FLIGHT TO SPAIN — FINAL CALL!</b> Hurry up before they close the doors!");
+      if (t === 'xray') return say("A sign above the scanner reads: <i>'Place all electronic devices and potentially dangerous items in the tray.'</i>");
+      if (t === 'plastic_tray') {
+        const trayAllowed = ['power_bank', 'charged_phone', 'magnetic_fisher', 'lucky_potato'];
+        if (currentVerb === 'GIVE' && trayAllowed.includes(selectedItem)) {
+          if (!f.s6_tray_items.includes(selectedItem)) {
+            f.s6_tray_items.push(selectedItem);
+            addScore(30);
+          }
+          SFX.pickup(); saveState(); render();
+          return say(`You placed <b>${ITEMS[selectedItem].name}</b> in the tray (${f.s6_tray_items.length}/3).`);
+        }
+        if (currentVerb === 'USE' && trayAllowed.includes(selectedItem)) {
+          SFX.error();
+          return say("Don't try to use it on the tray — select <b>GIVE</b> to hand items over to the security tray!");
+        }
+        if (currentVerb === 'COMBINE') {
+          SFX.error();
+          return say("Security doesn't appreciate passengers crafting things at the X-Ray. Use <b>GIVE</b> to place items in the tray.");
+        }
+        return say("Security rule: <b>GIVE</b> all <b>electronic devices</b> and <b>potentially dangerous items</b> to this tray.");
+      }
+      if (t === 'officer_murphy') {
+        if (currentVerb === 'GIVE' && selectedItem) {
+          if (selectedItem === 'left_shoe') return handleLeftShoeNpc('murphy', "Murphy: <i>'If you tell me the right one is in Spain, I'm calling the Gardaí.'</i>");
+          if (selectedItem === 'broken_umbrella') return say("Murphy: <i>'That's not a weapon, love, that's just sad Irish weather.'</i>");
+          if (selectedItem === 'half_scone' || selectedItem === 'scone') return say("Murphy: <i>'Is that a bribe? ...Not even butter on it. Disgraceful.'</i>");
+        }
+        if (currentVerb === 'TALK') {
+          if (f.s6_tray_items.length < 3) {
+            SFX.error();
+            return say("Murphy: <i>'Empty your pockets first! Put any electronic devices and potentially dangerous items into the tray.'</i>");
+          }
+          return askSecurityQuestion();
+        }
+      }
+    }
+  },
+  victory_gate: { title: "VICTORY · BOARDING GATE", hotspots: () => [], victory: true }
+};
+
+function askOldTomQuiz() {
+  say("Old Tom: <i>'What is the name of the small leather ball used in Hurling?'</i>", shuffle([
+    { label: "The Sliotar", action: () => { state.flags.s3_tom_quiz_passed = true; addItem('broken_hurley'); addScore(40); saveState(); render(); say("Old Tom: <i>'Fair play (+40 pts)! Take this <b>Broken Hurley</b>.'</i>"); } },
+    { label: "The Puck", action: () => { SFX.error(); say("Old Tom: <i>'That's ice hockey!'</i>"); } },
+    { label: "The Shamrock", action: () => { SFX.error(); say("Old Tom: <i>'You can't hit a plant!'</i>"); } }
+  ]));
+}
+
+/* === QUIZ DE SIOBHAN (3 PREGUNTAS) + BONUS SCONE === */
+function askSiobhanQuiz() {
+  const step = state.flags.s2_siobhan_q;
+  const qs = [
+    { q: "Siobhan (1/3): If I say a person is <b>'sound'</b>, what do I mean?", opts: [
+      { l: "Nice, reliable, cool", ok: true }, { l: "Very noisy", ok: false }, { l: "Always late", ok: false }
+    ]},
+    { q: "Siobhan (2/3): What is a street musician called in Galway?", opts: [
+      { l: "A busker", ok: true }, { l: "A hurler", ok: false }, { l: "A sliotar", ok: false }
+    ]},
+    { q: "Siobhan (3/3): What does <b>'What's the craic?'</b> mean?", opts: [
+      { l: "How are you / what's the news?", ok: true }, { l: "Is the door broken?", ok: false }, { l: "Do you want soup?", ok: false }
+    ]}
+  ];
+  const cur = qs[step];
+  say(cur.q, shuffle(cur.opts).map(o => ({
+    label: o.l,
+    action: () => {
+      if (o.ok) {
+        if (step < 2) { state.flags.s2_siobhan_q++; askSiobhanQuiz(); }
+        else { state.flags.s2_siobhan_quiz_passed = true; addItem('scone'); addScore(50); saveState(); render(); say("Siobhan: <i>'Fair play (+50 pts)! Take this <b>Warm Scone</b>!'</i>"); }
+      } else { SFX.error(); say("Siobhan: <i>'Ha! Not in Ireland, love. Try again!'</i>"); }
+    }
+  })));
+}
+
+function askExtraSconeQuiz() {
+  const pool = [
+    { q: "Siobhan Bonus: What does <b>'Grand'</b> mean in Ireland?", a: "Fine / okay", w: ["Huge", "Terrible"] },
+    { q: "Siobhan Bonus: Which tea is famously Irish?", a: "Barry's Tea", w: ["Dublin Cola", "Green Juice"] },
+    { q: "Siobhan Bonus: What symbol is on an Irish 2€ coin?", a: "A Celtic harp", w: ["A football", "A seagull"] }
+  ];
+  const q = pool[state.flags.s2_extra_scone_q % pool.length];
+  const opts = shuffle([{ t: q.a, ok: true }, ...q.w.map(w => ({ t: w, ok: false }))]);
+  say(q.q, opts.map(o => ({
+    label: o.t,
+    action: () => {
+      if (o.ok) {
+        state.flags.s2_extra_scone_q++;
+        addItem('scone'); saveState(); render();
+        say("Siobhan: <i>'Fair play! Here's a fresh <b>Warm Scone</b>!'</i>");
+      } else { SFX.error(); say("Siobhan: <i>'Nope! Try again for your free scone.'</i>"); }
+    }
+  })));
+}
+
+/* === QUIZ ABSURDO DE LA GIFT SHOP (3 PREGUNTAS) === */
+function askGiftShopQuiz() {
+  const step = state.flags.s4_shop_q;
+  const intro = step === 0 ? "Shopkeeper: <i>'Look at all these authentic Irish souvenirs—made in China and sold to tourists at crazy prices! Luckily we have a quiz. Answer 3 questions and you get a fridge magnet FREE!'</i><br><br>" : "";
+  const qs = [
+    { q: "Shopkeeper (1/3): Translate <b>'Céad míle fáilte'</b>.", opts: [
+      { l: "A hundred thousand welcomes", ok: true }, { l: "One cup of tea", ok: false }, { l: "No refunds allowed", ok: false }
+    ]},
+    { q: "Shopkeeper (2/3): What year did Heuston Station open?", opts: [
+      { l: "1846", ok: true }, { l: "2020", ok: false }, { l: "1999", ok: false }
+    ]},
+    { q: "Shopkeeper (3/3): Which Irish slang word means <b>'awesome'</b>?", opts: [
+      { l: "Deadly", ok: true }, { l: "Yoke", ok: false }, { l: "Grand", ok: false }
+    ]}
+  ];
+  const cur = qs[step];
+  say(intro + cur.q, shuffle(cur.opts).map(o => ({
+    label: o.l,
+    action: () => {
+      if (o.ok) {
+        if (step < 2) { state.flags.s4_shop_q++; askGiftShopQuiz(); }
+        else { state.flags.s4_shop_quiz_passed = true; addItem('shamrock_magnet'); addScore(50); saveState(); render(); say("Shopkeeper: <i>'Deadly (+50 pts)! Take your <b>Shamrock Magnet</b>. Strong enough to lift a horse!'</i>"); }
+      } else { SFX.error(); say("Shopkeeper: <i>'Wrong! No free plastic souvenirs for you yet. Try again!'</i>"); }
+    }
+  })));
+}
+
+/* === PREGUNTAS DE SEGURIDAD + EXAMEN FINAL ALEATORIO === */
+function askSecurityQuestion() {
+  const step = state.flags.s6_q_step;
+  if (step === 0) {
+    say("Murphy (1/3): <i>'Where are you flying today?'</i>", shuffle([
+      { label: "Spain! It's my final call!", action: () => { state.flags.s6_q_step = 1; askSecurityQuestion(); } },
+      { label: "Narnia.", action: () => { SFX.error(); say("Murphy: <i>'Funny. Try again.'</i>"); } }
+    ]));
+  } else if (step === 1) {
+    say("Murphy (2/3): <i>'Any liquids over 100ml?'</i>", shuffle([
+      { label: "No, I used my tea on a timetable and a ticket machine.", action: () => { state.flags.s6_q_step = 2; askSecurityQuestion(); } },
+      { label: "Just 3 litres of Irish rain in my shoes.", action: () => { SFX.error(); say("Murphy: <i>'Doesn't count. Proper answer!'</i>"); } }
+    ]));
+  } else {
+    say("Murphy (3/3): <i>'Why do you have a hurley, a magnet, and a potato?'</i>", shuffle([
+      { label: "A tourist, a dog named Biscuit, and an angry seagull.", action: () => {
+        say("Murphy laughs: <i>'Typical weekend in Ireland! Now pass my 5-question Irish Citizenship Test (need 3/5) to board!'</i>", [
+          { label: "Start Final Test (3/5 to win) →", action: () => startFinalQuiz() }
+        ]);
+      }},
+      { label: "It's modern art.", action: () => { SFX.error(); say("Murphy: <i>'Not in Dublin Airport!'</i>"); } }
+    ]));
+  }
+}
+
+function startFinalQuiz() {
+  state.flags.s6_final_quiz = shuffle(FINAL_QUIZ_BANK).slice(0, 5);
+  state.flags.s6_final_idx = 0;
+  state.flags.s6_final_score = 0;
+  showFinalQuestion();
+}
+
+function showFinalQuestion() {
+  const idx = state.flags.s6_final_idx;
+  const qObj = state.flags.s6_final_quiz[idx];
+  const answers = shuffle([{ t: qObj.a, ok: true }, ...qObj.w.map(w => ({ t: w, ok: false }))]);
+  say(`<b>FINAL TEST (${idx + 1}/5)</b> [Score: ${state.flags.s6_final_score}]: ${qObj.q}`, answers.map(ans => ({
+    label: ans.t,
+    action: () => {
+      if (ans.ok) { state.flags.s6_final_score++; SFX.pickup(); } else { SFX.error(); }
+      state.flags.s6_final_idx++;
+      if (state.flags.s6_final_idx < 5) {
+        showFinalQuestion();
+      } else {
+        if (state.flags.s6_final_score >= 3) {
+          addScore(100);
+          say(`<b>PASSED (${state.flags.s6_final_score}/5)!</b> Murphy: <i>'Deadly! Welcome to Ireland anytime. Go catch your flight!'</i>`, [
+            { label: "Run to Boarding Gate →", action: () => goToScene('victory_gate') }
+          ]);
+        } else {
+          say(`<b>FAILED (${state.flags.s6_final_score}/5)!</b> Murphy: <i>'You need at least 3/5! Try again with 5 new random questions.'</i>`, [
+            { label: "Retry Final Test (New Questions) ↻", action: () => startFinalQuiz() }
+          ]);
+        }
+      }
+    }
+  })));
+}
+
+function getTouristRank(score) {
+  if (score >= 750) return "Honorary Irish Citizen 🍀";
+  if (score >= 500) return "Sound Tourist 😎";
+  return "Lost Sheep Survivor 🐑";
+}
+
+function renderInventory() {
+  const inv = document.getElementById('inventory'); inv.innerHTML = '';
+  state.inventory.forEach(id => {
+    const it = ITEMS[id] || { icon: "📦", name: id, desc: "" };
+    const btn = document.createElement('button');
+    btn.className = 'inv-item' + (selectedItem === id ? ' selected' : '');
+    btn.innerHTML = `<span class="icon">${it.icon}</span><span class="name">${it.name}</span>`;
+    btn.onmouseenter = () => updateActionBar(`[${it.name}] ${it.desc}`);
+    btn.onmouseleave = () => updateActionBar();
+    btn.onclick = () => onItemClick(id);
+    inv.appendChild(btn);
+  });
+}
+
+function render() {
+  const sc = SCENES[state.currentScene];
+  document.getElementById('scene-title').textContent = sc.title;
+  document.getElementById('score-badge').textContent = `PTS: ${state.score}`;
+  document.getElementById('intro-screen').style.display = state.introSeen ? 'none' : 'flex';
+  const tBtn = document.getElementById('teacher-btn');
+  if (tBtn) {
+    tBtn.classList.toggle('active', !!state.teacherMode);
+    tBtn.textContent = state.teacherMode ? '🎓 TEACHER ON' : '🎓 TEACHER';
+  }
+  const layer = document.getElementById('hotspots-layer'); layer.innerHTML = '';
+  if (sc.victory) {
+    const hasShoe = state.inventory.includes('left_shoe');
+    const shoeBonus = hasShoe ? `<p style="color:#fde047; font-size:17px;">👟 <i>Bonus: Somehow, you boarded the plane with only one wet shoe. Legend.</i></p>` : '';
+    layer.innerHTML = `<div class="victory-card">
+      <h2>FLIGHT CAUGHT!<br>YOU ESCAPED IRELAND!</h2>
+      <p>Final Score: <b>${state.score} PTS</b></p>
+      <p style="color:#38bdf8;">Rank: <b>${getTouristRank(state.score)}</b></p>
+      <p style="font-size:17px; color:#cbd5e1;">Achievements: ${state.achievements.length}/3</p>
+      ${shoeBonus}
+      <p style="color:#4ade80; margin-top:8px;"><i>Pilot: "Slight delay... Woolly the missing sheep from the Cliffs of Moher is on the runway!"</i></p>
+      <button class="dlg-btn" style="margin-top:10px; text-align:center;" onclick="resetGame()">PLAY AGAIN</button>
+    </div>`;
+    say("<b>CONGRATULATIONS!</b> Mission complete!");
+  } else {
+    sc.hotspots().forEach(h => {
+      if (h.hidden) return;
+      const b = document.createElement('button');
+      b.className = 'hotspot' + (h.npc ? ' npc' : '');
+      b.style.left = h.x + '%'; b.style.top = h.y + '%';
+      b.textContent = h.label;
+      b.onmouseenter = () => updateActionBar(`[${h.label}] ${h.desc}`);
+      b.onmouseleave = () => updateActionBar();
+      b.onclick = () => {
+        if (currentVerb === 'LOOK' && h.npc) {
+          say(`<b>${h.label}:</b> ${h.desc}`);
+          return;
+        }
+        sc.interact(h.id);
+      };
+      layer.appendChild(b);
+    });
+  }
+  updateActionBar(); renderInventory();
+}
+
+updateTrackLabel();
+render();
+animate();
+tryStartMusic();
+</script>
+</body>
+</html>
